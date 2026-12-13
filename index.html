@@ -991,6 +991,42 @@ for (const [name, p] of Object.entries(PRESETS)) {
   b.onclick = () => { Object.assign(s, p); syncAll(); applyCamera(); };
   presetBox.appendChild(b);
 }
+// Whole looks in one click: Ultramarine defaults (plus any tweaks), a camera, and an 8.5 × 11 jacket with a 0.5 spine
+function loadBookWrap(camera, tweak) {
+  const mine = saved.styles.ultramarine, defaults = { ...DEFAULT_STYLE, ...GLOBE_STYLES.ultramarine };
+  // Ask only if the saved Ultramarine differs from both its defaults and the last look loaded here
+  const current = mine && JSON.stringify(withDefaults(defaults, mine));
+  if (mine && current !== JSON.stringify(structuredClone(defaults)) && current !== saved.lookStyle
+      && !confirm('This replaces your Ultramarine adjustments with the defaults. Continue?')) return;
+  delete saved.styles.ultramarine;
+  styleSelect.value = 'ultramarine';
+  applyStyle('ultramarine', true);
+  if (tweak) { tweak(style); renderFx(); buildStyleControls(); }
+  saved.lookStyle = JSON.stringify(style);
+  document.getElementById('outline').checked = true;
+  outlineEntities.forEach(en => en.show = true);
+  Object.assign(s, { lat: 35.5, lon: -118.5, heading: -14, pitch: -45, roll: 0, fov: 55, frameScale: 1 }, camera);
+  spineW.value = 0.5;
+  backSide.value = 'left';
+  wrapBox.checked = true;
+  onWrap();
+  setRatio('8.5/11');
+  syncAll(); applyCamera();
+}
+const LOOKS = {
+  'Ultramarine book wrap': () => loadBookWrap({ range: 1500 }),
+  // Fit whole globe from the view above, with the page effects off
+  'Whole globe book wrap': () => loadBookWrap({ range: 18649 }, st => {
+    FEATURES.find(f => f.key === 'pattern').disable(st);
+    Object.assign(st, { sheen: null, paper: null, vignette: 0, grain: 0 });
+  }),
+};
+for (const [name, load] of Object.entries(LOOKS)) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = load;
+  presetBox.appendChild(b);
+}
 
 const styleSelect = document.getElementById('style');
 for (const [key, st] of Object.entries(GLOBE_STYLES)) styleSelect.add(new Option(st.name || key, key));
@@ -1128,7 +1164,7 @@ canvas.addEventListener('pointermove', e => {
 });
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
-  s.range = Math.round(C.Math.clamp(s.range * Math.exp(e.deltaY * 0.001), 300, 9000));
+  s.range = Math.round(C.Math.clamp(s.range * Math.exp(e.deltaY * 0.001), 300, 60000)); // whole-globe views sit far out
   syncAll(); applyCamera();
 }, { passive: false });
 
