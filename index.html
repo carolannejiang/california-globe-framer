@@ -397,11 +397,17 @@ const fx = scene.postProcessStages.add(new C.PostProcessStage({
     in vec2 v_textureCoordinates;
     float sky(vec2 uv) { return czm_unpackDepth(texture(depthTexture, uv)) >= 1.0 ? 1.0 : 0.0; }
 
-    // Hairlines get wider in pixels at export resolution so prints match the on-screen (retina) look
-    float hairline(float coord) {
-      float fw = fwidth(coord) * max(1.0, czm_pixelRatio * 0.5);
-      return 1.0 - smoothstep(0.0, fw, abs(fract(coord + 0.5) - 0.5));
+    // Size of one pixel in a line coordinate. True gradient length (not fwidth), so slanted lines keep
+    // their weight; hairlines get wider in pixels at export resolution so prints match the retina look.
+    float pixelSize(float coord) {
+      return max(length(vec2(dFdx(coord), dFdy(coord))) * max(1.0, czm_pixelRatio * 0.5), 1e-6);
     }
+    // Coverage of a line widthPx wide at every whole value of coord: solid core, one-pixel soft edge,
+    // so lines stay crisp and even instead of beading where they fall between pixels
+    float lineCoverage(float coord, float px, float widthPx) {
+      return clamp(widthPx * 0.5 + 0.5 - abs(fract(coord + 0.5) - 0.5) / px, 0.0, 1.0);
+    }
+    float hairline(float coord) { return lineCoverage(coord, pixelSize(coord), 1.0); }
 
     // Position relative to the Earth's horizon: y = angular height above the limb, x = distance along it.
     // Both are angles scaled by the lens (not the frame), so effects keep their size at any lens and stay
@@ -426,9 +432,10 @@ const fx = scene.postProcessStages.add(new C.PostProcessStage({
     // steadily outward. Line n sits at height lineFirst * (lineRatio^n - 1) / (lineRatio - 1).
     float horizonLines(vec2 p) {
       float lineCoord = log(1.0 + max(p.y, 0.0) * (lineRatio - 1.0) / lineFirst) / log(lineRatio);
-      float fw = fwidth(lineCoord) * max(1.0, czm_pixelRatio * 0.5);
-      float line = 1.0 - smoothstep(0.0, fw, abs(fract(lineCoord + 0.5) - 0.5));
-      line = mix(line, 0.45, smoothstep(0.15, 0.45, fw)); // where lines merge, use average coverage (avoids moiré)
+      float px = pixelSize(lineCoord);
+      float line = lineCoverage(lineCoord, px, 1.25);
+      // Only where lines are under ~3 px apart do they blend to their average coverage (avoids moiré)
+      line = mix(line, min(0.45, 1.25 * px), smoothstep(0.3, 0.6, px)); // capped, so the horizon doesn't wash out
       return line * step(0.0, p.y) * (1.0 - smoothstep(lineCount - 0.5, lineCount + 0.5, lineCoord)); // stop after the last line
     }
 
