@@ -477,9 +477,8 @@ const fx = scene.postProcessStages.add(new C.PostProcessStage({
       if (shellCount > 0.0 || lineColor.a > 0.0) {
         vec2 hp = horizonCoords(uv);
         if (shellCount > 0.0) {
-          // Stepped translucent layers above the horizon; spacing drifts along the arc so the
-          // layers read as overlapping glass rings rather than perfect bullseyes
-          float y = hp.y / (shellSpacing * (1.0 + 0.25 * sin(hp.x * 2.3 + 0.7)));
+          // Stepped translucent layers above the horizon: evenly spaced rings, exactly concentric with the globe
+          float y = hp.y / shellSpacing;
           float edge = hairline(y) * step(0.5, y) * step(y, shellCount + 0.5);
           if (self > 0.0) {
             float inside = step(0.0, y) * step(y, shellCount);
